@@ -4,7 +4,7 @@
 # To test another machine, copy this file and change the values. Nothing else needs editing.
 #
 # Format:  key = value        '#' starts a comment
-# Repeatable keys: home.programs, ip.expect, com.expect, io
+# Repeatable keys: home.programs, ip.expect, com.expect, io, burn, camera, light, regulator, temp
 # ==============================================================
 
 name = SD1X
@@ -34,6 +34,41 @@ com.expect = COM8 | ITV regulator
 com.expect = COM5 | Temp TX
 com.expect = COM5 | Temp TK
 # com.expect = COM3 | MT balance         # weigh is StartUpEnable=false in FactoryReset
+
+# ---------- function tests: open, set, read back, put the original value back, close ----------
+# Identical devices found on other ports / IPs are given the profile addresses in ascending order:
+# the lowest COM number (or IP) found takes the first line for that device, the next one the next line.
+# So list left before right, in the order the devices are cabled.
+#
+# burn.minutes = <minutes>                                   how long the burn run lasts (default 2)
+# burn      = <name> | <axis> | <from> | <to> | <speed>      axis moves from <-> to until the time is up; needs homing first
+# camera    = <name> | <IP or USB serial> | <exposure us>    open, live, stop grab, close (exposure optional, put back after)
+# light     = <name> | <IP or COM> | OPT or LC18 | <channel> | <intensity> | <LC18 board>
+#                                                            OPT: read, set, read back, put back. LC18: set, then off (no read-back)
+# regulator = <name> | <COM, IP or AOUT ch> | ITV_RS, ITV_DUX02357 or ZMC_ADC | <MPa> | <tolerance MPa>
+#                                                            measured pressure off by more than the tolerance (default 0.02) = WARN
+# temp      = <name> | <COM> | TK, TX, TM2 or TM4 | <slave> | <channel> | <set C> | <input sensor> | <output>
+#                                                            sensor (e.g. DPT_H) and output (HEAT, COOL, HC) are written at open; '-' = leave
+
+burn.minutes = 2
+# burn = X left  | 6 | 10 | 300 | 200        # EDIT: axis numbers and positions inside the soft limits
+# burn = Y left  | 7 | 10 | 300 | 200
+
+camera    = Left   | 192.168.0.101
+camera    = Right  | 192.168.0.102
+
+light     = Left   | COM6 | LC18 | 1 | 100 | 1     # EDIT: board / channel as wired
+light     = Right  | COM6 | LC18 | 2 | 100 | 1
+
+regulator = FLUID (1) | COM1 | ITV_RS | 0.10
+regulator = PULSE (1) | COM7 | ITV_RS | 0.10
+regulator = FLUID (2) | COM2 | ITV_RS | 0.10
+regulator = PULSE (2) | COM8 | ITV_RS | 0.10
+
+temp      = Temp 1 | COM5 | TX | 1 | 1 | 30 | DPT_H | HEAT
+temp      = Temp 2 | COM5 | TX | 2 | 1 | 30 | DPT_H | HEAT
+temp      = Temp 3 | COM5 | TK | 3 | 1 | 30 | DPT_H | HC
+temp      = Temp 4 | COM5 | TK | 4 | 1 | 30 | DPT_H | HC
 
 # ---------- discrete IO loopback ----------
 # io = <name> | <output> | <expected input> | <settle ms> | optional

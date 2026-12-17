@@ -183,8 +183,15 @@
     <Compile Include="App\ScanConfig.cs" />
     <Compile Include="Motion\DiscreteIoReport.cs" />
     <Compile Include="Motion\ZmcDiscreteIo.cs" />
+    <Compile Include="Functions\CameraFunction.cs" />
+    <Compile Include="Functions\CheckRecorder.cs" />
+    <Compile Include="Functions\LightFunction.cs" />
+    <Compile Include="Functions\RegulatorFunction.cs" />
+    <Compile Include="Functions\TempFunction.cs" />
+    <Compile Include="Motion\ZmcBurnRun.cs" />
     <Compile Include="Motion\ZmcHoming.cs" />
     <Compile Include="Motion\ZmcInit.cs" />
+    <Compile Include="Native\OptControllerApi.cs" />
     <Compile Include="Native\ZAux.cs" />
     <Compile Include="Native\ZmcConnection.cs" />
     <Compile Include="Profiles\MachineProfile.cs" />

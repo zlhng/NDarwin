@@ -214,27 +214,27 @@ namespace NDarwin.Scanning
                     var elsewhere = found.Where(f => Same(f.Name, device) && !expected.Any(p => Same(p, f.Port))).Select(f => f.Port).ToList();
                     if (missing.Count == 0 || elsewhere.Count == 0) continue;
 
-                    if (missing.Count > 1 || elsewhere.Count > 1)
+                    if (missing.Count != elsewhere.Count)
                     {
                         Conflict(report, "COM", device, string.Join(", ", elsewhere) + " -> " + string.Join(", ", missing),
-                            $"{elsewhere.Count} {device}(s) found on {string.Join(", ", elsewhere)}, profile expects {string.Join(", ", missing)}; identical devices cannot be told apart");
+                            $"{elsewhere.Count} {device}(s) found on {string.Join(", ", elsewhere)}, profile expects {missing.Count} on {string.Join(", ", missing)}; cannot pair them");
                         done.Add(device);
                         continue;
                     }
 
-                    string from = elsewhere[0], to = missing[0];
-                    if (SerialPort.GetPortNames().Any(p => Same(p, to)))
+                    // identical devices cannot be told apart: pair them in ascending order, the lowest port found
+                    // takes the first port the profile lists for this device (left), the next one the next (right)
+                    if (missing.Count > 1)
+                        _log($"  {device}: {string.Join(", ", elsewhere.OrderBy(Number))} -> {string.Join(", ", missing)} (ascending order = profile order)");
+                    foreach (var pair in elsewhere.OrderBy(Number).Zip(missing, (f, t) => new { From = f, To = t }))
                     {
-                        // maybe a later rename frees it: only a conflict when nothing else can move
-                        continue;
-                    }
+                        // the number is taken: maybe a later rename frees it, so only a conflict when nothing else can move
+                        if (SerialPort.GetPortNames().Any(p => Same(p, pair.To))) continue;
 
-                    var fix = Rename(report, device, from, to, probes.FirstOrDefault(p => Same(p.Name, device)));
-                    done.Add(device);
-                    if (fix.Status != CheckStatus.Fail)
-                    {
-                        found.RemoveAll(f => Same(f.Port, from));
-                        found.Add((device, to));
+                        var fix = Rename(report, device, pair.From, pair.To, probes.FirstOrDefault(p => Same(p.Name, device)));
+                        if (fix.Status == CheckStatus.Fail) { done.Add(device); break; }
+                        found.RemoveAll(f => Same(f.Port, pair.From));
+                        found.Add((device, pair.To));
                         progress = true;
                     }
                 }
@@ -247,10 +247,13 @@ namespace NDarwin.Scanning
                 var expected = group.Select(e => e.Address).ToList();
                 var missing = expected.Where(p => !verified.Contains(p) && !found.Any(f => Same(f.Port, p) && Same(f.Name, group.Key))).ToList();
                 var elsewhere = found.Where(f => Same(f.Name, group.Key) && !expected.Any(p => Same(p, f.Port))).Select(f => f.Port).ToList();
-                if (missing.Count == 1 && elsewhere.Count == 1)
+                if (missing.Count > 0 && missing.Count == elsewhere.Count)
                 {
-                    string holder = found.Where(f => Same(f.Port, missing[0])).Select(f => f.Name).FirstOrDefault() ?? "another port";
-                    Conflict(report, "COM", group.Key, $"{elsewhere[0]} -> {missing[0]}", $"{missing[0]} is already used by {holder}");
+                    foreach (var pair in elsewhere.OrderBy(Number).Zip(missing, (f, t) => new { From = f, To = t }))
+                    {
+                        string holder = found.Where(f => Same(f.Port, pair.To)).Select(f => f.Name).FirstOrDefault() ?? "another port";
+                        Conflict(report, "COM", group.Key, $"{pair.From} -> {pair.To}", $"{pair.To} is already used by {holder}");
+                    }
                 }
             }
         }

@@ -1,3 +1,4 @@
+using NDarwin.Functions;
 using NDarwin.Motion;
 using NDarwin.Native;
 using NDarwin.Profiles;
@@ -96,9 +97,25 @@ namespace NDarwin
                        Question = L.T("prompt.home", string.Join(", ", profile.HomePrograms)),
                        Work = () => report.Home = new ZmcHoming(cfg, profile, log).Run() },
 
-            // 4. discrete IO loopback
+            // 4. burn run: only on a gantry homed in this run
+            new Step { Module = Module.BurnRun, Caution = true, Available = profile.BurnAxes.Count > 0,
+                       Question = L.T("prompt.burn", profile.BurnMinutes, string.Join(", ", profile.BurnAxes.Select(a => a.Name))),
+                       Work = () => BurnRun(cfg, profile, report, log) },
+
+            // 5. discrete IO loopback: get input, set output, get input, set output back
             new Step { Module = Module.Io, Caution = true, Available = profile.IoTests.Count > 0,
                        Question = L.T("prompt.io", profile.IoTests.Count), Work = () => RunIoTests(cfg, profile, report, log) },
+
+            // 6-9. function tests: open, set, read back, restore, close
+            new Step { Module = Module.Camera, Available = profile.Cameras.Count > 0, Question = L.T("prompt.camera", profile.Cameras.Count),
+                       Work = () => report.Functions[Module.Camera] = new CameraFunction(cfg, log).RunAll(profile.Cameras) },
+            new Step { Module = Module.Light, Available = profile.Lights.Count > 0, Question = L.T("prompt.light", profile.Lights.Count),
+                       Work = () => report.Functions[Module.Light] = new LightFunction(log).RunAll(profile.Lights) },
+            new Step { Module = Module.Regulator, Caution = true, Available = profile.Regulators.Count > 0,
+                       Question = L.T("prompt.regulator", profile.Regulators.Count),
+                       Work = () => report.Functions[Module.Regulator] = new RegulatorFunction(cfg, profile, log).RunAll(profile.Regulators) },
+            new Step { Module = Module.Temperature, Available = profile.Temps.Count > 0, Question = L.T("prompt.temp", profile.Temps.Count),
+                       Work = () => report.Functions[Module.Temperature] = new TempFunction(log).RunAll(profile.Temps) },
         };
 
         /// <summary>
@@ -181,6 +198,19 @@ namespace NDarwin
             try { new ProfileVerifier(cfg, report.Profile, log.Add).Run(report); }
             finally { report.Durations[Module.Devices] = (report.Durations.TryGetValue(Module.Devices, out var t) ? t : TimeSpan.Zero) + clock.Elapsed; }
             window.End(ModuleVerdicts.For(report, Module.Devices));
+        }
+
+        private static void BurnRun(ScanConfig cfg, MachineProfile profile, RunReport report, Action<string> log)
+        {
+            if (report.Home == null || !report.Home.Success)
+            {
+                report.FunctionErrors[Module.BurnRun] = L.T("msg.burnNeedsHome");
+                log(report.FunctionErrors[Module.BurnRun]);
+                return;
+            }
+            var checks = new ZmcBurnRun(cfg, profile, log).Run(out string error);
+            if (error != null) report.FunctionErrors[Module.BurnRun] = error;
+            else report.Functions[Module.BurnRun] = checks;
         }
 
         private static void RunIoTests(ScanConfig cfg, MachineProfile profile, RunReport report, Action<string> log)

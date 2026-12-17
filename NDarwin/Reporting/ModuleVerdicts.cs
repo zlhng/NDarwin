@@ -6,7 +6,7 @@ using NDarwin.Utils;
 namespace NDarwin.Reporting
 {
     /// <summary>The parts of one run, in the order the report lists them.</summary>
-    internal enum Module { WindowsSpec, Devices, Homing, Io, Discovery }
+    internal enum Module { WindowsSpec, Devices, Homing, Io, Discovery, BurnRun, Camera, Light, Regulator, Temperature }
 
     internal enum ModuleStatus { Pass, Warn, Fail, NotRun }
 
@@ -35,7 +35,10 @@ namespace NDarwin.Reporting
     /// <summary>Turns the raw results in a RunReport into a PASS / WARN / FAIL / NOT RUN per module.</summary>
     internal static class ModuleVerdicts
     {
-        public static readonly Module[] ReportOrder = { Module.WindowsSpec, Module.Devices, Module.Homing, Module.Io, Module.Discovery };
+        public static readonly Module[] ReportOrder = { Module.WindowsSpec, Module.Devices, Module.Discovery, Module.Homing, Module.BurnRun, Module.Io,
+                                                       Module.Camera, Module.Light, Module.Regulator, Module.Temperature };
+
+        public static bool IsFunction(Module m) => m >= Module.BurnRun;
 
         public static string Title(Module m) => L.T("mod." + m.ToString().ToLowerInvariant());
 
@@ -62,7 +65,8 @@ namespace NDarwin.Reporting
                 case Module.Devices: result = Devices(r); break;
                 case Module.Homing: result = Homing(r); break;
                 case Module.Io: result = Io(r); break;
-                default: result = Discovery(r); break;
+                case Module.Discovery: result = Discovery(r); break;
+                default: result = Function(r, m); break;
             }
             result.Module = m;
             result.Title = Title(m);
@@ -157,6 +161,40 @@ namespace NDarwin.Reporting
             }
             result.Status = StatusOf(result.Failures, result.Warnings);
             return result;
+        }
+
+        /// <summary>Burn run, camera, light, regulator, temperature: one FunctionCheck per profile line.</summary>
+        private static ModuleResult Function(RunReport r, Module m)
+        {
+            if (r.FunctionErrors.TryGetValue(m, out string error))
+            {
+                var failed = new ModuleResult { Status = ModuleStatus.Fail, Failures = 1, Summary = error };
+                failed.Problems.Add(error);
+                return failed;
+            }
+            if (!r.Functions.TryGetValue(m, out var checks))
+                return NotRun(FunctionCount(r.Profile, m) == 0 ? L.T("msg.noFunction") : L.T("mod.skipped"));
+
+            int fail = checks.Count(c => c.Status == CheckStatus.Fail);
+            int warn = checks.Count(c => c.Status == CheckStatus.Unverified);
+            var result = Counted(checks.Count - fail - warn, fail, warn, checks.Count);
+            foreach (var c in checks.Where(c => c.Status != CheckStatus.Pass))
+                result.Problems.Add($"{c.Name} ({c.Device} {c.Address}): {c.Problem}");
+            return result;
+        }
+
+        /// <summary>How many profile lines a function module has; 0 = nothing to run.</summary>
+        public static int FunctionCount(Profiles.MachineProfile p, Module m)
+        {
+            switch (m)
+            {
+                case Module.BurnRun: return p.BurnAxes.Count;
+                case Module.Camera: return p.Cameras.Count;
+                case Module.Light: return p.Lights.Count;
+                case Module.Regulator: return p.Regulators.Count;
+                case Module.Temperature: return p.Temps.Count;
+                default: return 0;
+            }
         }
 
         private static ModuleResult Counted(int pass, int fail, int warn, int total) => new ModuleResult

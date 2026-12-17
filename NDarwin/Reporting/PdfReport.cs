@@ -77,6 +77,7 @@ namespace NDarwin.Reporting
                         case Module.Homing: HomingTable(doc, r); break;
                         case Module.Io: IoTable(doc, r); break;
                         case Module.Discovery: DiscoveryTable(doc, r); break;
+                        default: FunctionTable(doc, r, m.Module); break;
                     }
                 }
 
@@ -170,6 +171,17 @@ namespace NDarwin.Reporting
                 string tag = L.T(io.Passed ? "tag.pass" : io.Case.Optional ? "tag.warn" : "tag.fail");
                 Row(t, row++, tone, tag, io.Case.Out.ToString(), io.Case.In.HasValue ? io.Case.In.Value.ToString() : "?", io.Case.Name, io.Detail);
             }
+            doc.Add(t);
+        }
+
+        private void FunctionTable(Document doc, RunReport r, Module m)
+        {
+            if (!r.Functions.TryGetValue(m, out var checks)) return;
+            var t = DataTable(new float[] { 10, 16, 10, 14, 50 },
+                L.T("col.status"), L.T("col.name"), L.T("col.device"), L.T("col.address"), L.T("col.detail"));
+            int row = 0;
+            foreach (var c in checks)
+                Row(t, row++, ToneOf(c.Status), TagOf(c.Status), c.Name, c.Device, c.Address, c.Detail);
             doc.Add(t);
         }
 

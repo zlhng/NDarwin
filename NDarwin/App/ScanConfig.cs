@@ -35,6 +35,11 @@ namespace NDarwin
         // ----- discrete IO test -----
         public int IoScanCount { get; } = 64;                // inputs 0..N-1 are read before/after each toggle
         public int IoSettleMs { get; } = 1000;               // used when a profile io line has no settle time
+
+        // ----- function tests (camera, light, regulator, temperature) -----
+        public int CameraLiveMs { get; } = 2000;             // frames must arrive within this time after start grab
+        public int RegulatorSettleMs { get; } = 2000;        // wait after setting a pressure before reading it
+
         public string Password = "ScanReport"; // password for PDF encryption
         public string ReportDir = "ScanReports"; // directory to save PDF reports
 

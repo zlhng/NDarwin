@@ -24,6 +24,67 @@ namespace NDarwin.Profiles
 
         // ----- discrete IO loopback -----
         public List<IoTestCase> IoTests { get; } = new List<IoTestCase>();
+
+        // ----- function tests: open, set, read back, restore, close -----
+        public double BurnMinutes { get; set; } = 2;
+        public List<BurnAxis> BurnAxes { get; } = new List<BurnAxis>();
+        public List<CameraTest> Cameras { get; } = new List<CameraTest>();
+        public List<LightTest> Lights { get; } = new List<LightTest>();
+        public List<RegulatorTest> Regulators { get; } = new List<RegulatorTest>();
+        public List<TempTest> Temps { get; } = new List<TempTest>();
+    }
+
+    /// <summary>One axis of the burn run: moves between two absolute positions until the time is up.</summary>
+    internal sealed class BurnAxis
+    {
+        public string Name { get; set; }
+        public int Axis { get; set; }
+        public double From { get; set; }
+        public double To { get; set; }
+        public double Speed { get; set; }
+    }
+
+    /// <summary>Address = IP (GigE) or serial number (USB).</summary>
+    internal sealed class CameraTest
+    {
+        public string Name { get; set; }
+        public string Address { get; set; }
+        public double Exposure { get; set; }          // µs, 0 = leave as it is
+    }
+
+    internal enum LightType { OPT, LC18 }
+
+    internal sealed class LightTest
+    {
+        public string Name { get; set; }
+        public string Address { get; set; }           // IP or COM port
+        public LightType Type { get; set; }
+        public int Channel { get; set; }
+        public int Intensity { get; set; }            // value set during the test
+        public int Board { get; set; } = 1;           // LC18 board address
+    }
+
+    internal enum RegulatorType { ITV_RS, ITV_DUX02357, ZMC_ADC }
+
+    internal sealed class RegulatorTest
+    {
+        public string Name { get; set; }
+        public string Address { get; set; }           // COM port, IP, or AOUT channel for ZMC_ADC
+        public RegulatorType Type { get; set; }
+        public double Pressure { get; set; }          // MPa set during the test
+        public double Tolerance { get; set; } = 0.02; // MPa: measured pressure vs set
+    }
+
+    internal sealed class TempTest
+    {
+        public string Name { get; set; }
+        public string Port { get; set; }
+        public string Model { get; set; }             // TK, TX, TM2, TM4
+        public int Slave { get; set; }
+        public int Channel { get; set; } = 1;         // TM2/TM4 only
+        public string Sensor { get; set; }            // input sensor written at open; null = leave as it is
+        public string Output { get; set; }            // HEAT, COOL, HC written at open; null = leave as it is
+        public int SetValue { get; set; }             // °C set during the test
     }
 
     /// <summary>A device the profile says must answer at an IP address or COM port.</summary>

@@ -40,6 +40,22 @@ namespace NDarwin.Reporting
         public TimeSpan Elapsed { get; set; }
     }
 
+    /// <summary>
+    /// One device of a function test (camera, light, regulator, temperature, burn run axis): what was done to it,
+    /// step by step, and whether every step answered as expected.
+    /// </summary>
+    internal sealed class FunctionCheck
+    {
+        public string Name { get; set; }             // as the profile names it, e.g. "Left"
+        public string Device { get; set; }           // e.g. "ITV_RS", "OPT", "TM4"
+        public string Address { get; set; }          // COM port, IP, channel or axis
+        public CheckStatus Status { get; set; } = CheckStatus.Pass;   // Unverified = done, but something only looked wrong (WARN)
+        public List<string> Steps { get; } = new List<string>();      // "open OK", "set 0.200 -> read 0.200 OK", ...
+        public string Problem { get; set; } = "";    // first FAIL / WARN reason
+
+        public string Detail => Problem.Length > 0 && Steps.Count > 1 ? Problem + "  [" + string.Join("; ", Steps) + "]" : string.Join("; ", Steps);
+    }
+
     /// <summary>Everything one run produced; ScanSummary prints it at the end.</summary>
     internal sealed class RunReport
     {
@@ -55,6 +71,8 @@ namespace NDarwin.Reporting
         public bool IoRun { get; set; }
         public string IoError { get; set; }                    // IO test was wanted but could not start (e.g. ZMC not reachable)
         public List<IoTestResult> Io { get; } = new List<IoTestResult>();
+        public Dictionary<Module, List<FunctionCheck>> Functions { get; } = new Dictionary<Module, List<FunctionCheck>>();  // key present = module ran
+        public Dictionary<Module, string> FunctionErrors { get; } = new Dictionary<Module, string>();   // module could not start (e.g. ZMC not reachable)
         public Dictionary<Module, TimeSpan> Durations { get; } = new Dictionary<Module, TimeSpan>();
 
         public RunReport(MachineProfile profile) { Profile = profile; }

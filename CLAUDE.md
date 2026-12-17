@@ -9,9 +9,13 @@ root namespace `DeviceScanner` -> `NDarwin`.
 - `NDarwin/NDarwin.csproj` — old-style csproj; every `.cs` file must be listed in a `<Compile Include>`
 - `NDarwin/App/` — entry point (`Program.cs`), admin restart, firewall, scan config
 - `NDarwin/Scanning/` — COM/IP device discovery, probes, address fixers, profile verification
-- `NDarwin/Motion/`, `NDarwin/Native/` — ZMotion ZMC controller (ZAux P/Invoke): init, homing, discrete IO
+- `NDarwin/Motion/`, `NDarwin/Native/` — ZMotion ZMC controller (ZAux P/Invoke): init, homing, burn run, discrete IO;
+  OPTController.dll P/Invoke (OPT light intensity set/read)
+- `NDarwin/Functions/` — function tests per device (camera, light, regulator, temperature): open, set, read back,
+  restore the original value, close; one `FunctionCheck` per profile line
 - `NDarwin/WindowsSpec/` — Windows spec checks/fixes (OS, locale, NIC, Defender, VC runtime, drivers)
-- `NDarwin/Profiles/` — `*.profile` machine profiles (copied to output) and loader
+- `NDarwin/Profiles/` — `*.profile` machine profiles (copied to output) and loader. Identical devices found on other
+  ports/IPs get the profile addresses in ascending order (lowest found = first profile line, i.e. left)
 - `NDarwin/Reporting/` — run report, scan summary, PDF report
 - `NDarwin/External/` — vendor DLLs referenced by HintPath; `NDarwin/Drivers/` — drivers.zip, VC redist
 

@@ -66,16 +66,25 @@ namespace NDarwin.Scanning
             var missing = expected.Where(ip => !cams.Any(c => c.Ip == ip)).ToList();
             if (wrong.Count == 0 || missing.Count == 0) return;           // nothing to move, or an extra camera only
 
-            if (wrong.Count > 1 || missing.Count > 1)
+            if (wrong.Count != missing.Count)
             {
                 Conflict(report, "Camera", string.Join(", ", wrong.Select(c => c.Label)),
                     string.Join(", ", wrong.Select(c => c.Ip)) + " -> " + string.Join(", ", missing),
-                    $"{wrong.Count} camera(s) at {string.Join(", ", wrong.Select(c => c.Ip))}, profile expects {string.Join(", ", missing)}; cannot tell which camera is which");
+                    $"{wrong.Count} camera(s) at {string.Join(", ", wrong.Select(c => c.Ip))}, profile expects {missing.Count} at {string.Join(", ", missing)}; cannot pair them");
                 return;
             }
 
-            var cam = wrong[0];
-            string to = missing[0];
+            // identical cameras: pair them in ascending order, the lowest IP found takes the first camera address
+            // the profile lists (left), the next one the next (right); each move is still confirmed by the operator
+            var ordered = wrong.OrderBy(c => ToUint(c.Ip)).ToList();
+            if (ordered.Count > 1)
+                _log($"  {string.Join(", ", ordered.Select(c => c.Ip))} -> {string.Join(", ", missing)} (ascending order = profile order)");
+            for (int i = 0; i < ordered.Count; i++) MoveCamera(report, ordered[i], missing[i]);
+        }
+
+        /// <summary>Forces one camera to its profile IP and stores it as its persistent IP.</summary>
+        private void MoveCamera(RunReport report, Cam cam, string to)
+        {
             if (!CanTake(report, "Camera", cam.Label, cam.Ip, to)) return;
             if (!Holds(cam.Via, Subnet(to)))
             {
